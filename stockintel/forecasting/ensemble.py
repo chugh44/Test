@@ -32,13 +32,16 @@ class EnsembleHorizon:
 def combine(h: int, preds: dict[str, HorizonForecast], backtests: dict[str, ModelBacktest],
             naive_name: str) -> EnsembleHorizon:
     raw_w: dict[str, float] = {}
+    nb = backtests.get(naive_name).by_horizon.get(h) if backtests.get(naive_name) else None
     for name, p in preds.items():
         s = backtests.get(name).by_horizon.get(h) if backtests.get(name) else None
         if s is None or not s.rmse or s.n < 2:
             continue
         if name != naive_name and (s.skill is None or s.skill < -0.05):
             continue
-        raw_w[name] = 1 / s.rmse ** 2
+        # Shrink the error estimate toward the naive model's: with ~8 folds, a lucky streak shouldn't dominate.
+        rmse = (s.n * s.rmse + 12 * nb.rmse) / (s.n + 12) if nb and nb.rmse else s.rmse
+        raw_w[name] = 1 / rmse ** 2
     if not raw_w:
         raw_w = {naive_name: 1.0} if naive_name in preds else {k: 1.0 for k in preds}
     tot = sum(raw_w.values())

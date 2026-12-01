@@ -90,7 +90,8 @@ class ForecastingAgent(BaseAgent):
         # Signal: risk-adjusted expected return over 1-6 months, scaled by demonstrated skill.
         mid = [e for e in ens if e.h in (21, 63, 126)]
         z = float(np.mean([e.mu / e.sigma for e in mid if e.sigma > 0])) if mid else 0.0
-        skill = max([e.best_skill for e in mid if e.best_skill is not None] or [0.0])
+        # Typical skill across 1-6 months, not the single best horizon: one lucky horizon is not an edge.
+        skill = float(np.median([e.best_skill for e in mid if e.best_skill is not None] or [0.0]))
         non_naive_w = float(np.mean([1 - e.weights.get(RandomWalk.name, 0) for e in mid])) if mid else 0
         signal = float(np.tanh(1.5 * z))
         confidence = float(np.clip(0.25 + 4 * max(skill, 0) + 0.2 * non_naive_w, 0.1, 0.85))
